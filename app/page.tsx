@@ -6,11 +6,13 @@ import { SalaryInput } from "@/components/salary-input"
 import { getSalary } from "@/lib/salary-utils"
 import { generateMonthlyData } from "@/lib/monthly-calculations"
 import { Expense } from "@/app/expenses/page"
+import { useDataContext } from "@/lib/data-context"
 
 export default function Home() {
   const [monthlySalary, setMonthlySalary] = useState<number>(0)
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [monthsToShow, setMonthsToShow] = useState(6)
+  const { refreshChangeStatus } = useDataContext()
 
   useEffect(() => {
     // Load salary
@@ -30,6 +32,7 @@ export default function Home() {
 
   const handleSalaryUpdate = (newSalary: number) => {
     setMonthlySalary(newSalary)
+    refreshChangeStatus()
   }
 
   return (
@@ -45,6 +48,9 @@ export default function Home() {
             <option value={3}>3 months</option>
             <option value={6}>6 months</option>
             <option value={12}>12 months</option>
+            <option value={24}>2 years (24 months)</option>
+            <option value={36}>3 years (36 months)</option>
+            <option value={48}>4 years (48 months)</option>
           </select>
         </div>
       </div>

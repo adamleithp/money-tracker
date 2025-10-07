@@ -21,4 +21,8 @@ export const saveSalary = (monthlySalary: number): void => {
   }
   
   localStorage.setItem("salary", JSON.stringify(salaryData))
+  
+  // Mark data as changed
+  const { markDataAsChanged } = require("@/lib/data-manager")
+  markDataAsChanged()
 }

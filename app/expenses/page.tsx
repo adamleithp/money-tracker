@@ -6,6 +6,7 @@ import { ExpenseForm } from "@/components/expense-form"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Plus } from "lucide-react"
+import { useDataContext } from "@/lib/data-context"
 
 export interface Expense {
   id: string
@@ -23,6 +24,7 @@ export default function ExpensesPage() {
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null)
   const [isFormOpen, setIsFormOpen] = useState(false)
+  const { markAsChanged } = useDataContext()
 
   useEffect(() => {
     const stored = localStorage.getItem("expenses")
@@ -34,6 +36,7 @@ export default function ExpensesPage() {
   const saveExpenses = (newExpenses: Expense[]) => {
     setExpenses(newExpenses)
     localStorage.setItem("expenses", JSON.stringify(newExpenses))
+    markAsChanged()
   }
 
   const handleAddExpense = (expense: Omit<Expense, "id" | "createdAt">) => {
