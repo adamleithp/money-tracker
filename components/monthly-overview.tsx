@@ -1,12 +1,19 @@
-import { MonthlyData } from "@/lib/monthly-calculations"
+import { MonthlyData, compareMonthlyExpenses, ExpenseChange } from "@/lib/monthly-calculations"
 import { formatCurrency } from "@/lib/expense-utils"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { TrendingUp, TrendingDown } from "lucide-react"
+import { cn } from "@/lib/utils"
+import { Expense } from "@/app/expenses/page"
+import { addMonths } from "date-fns"
+import { Button } from "./ui/button"
 
 interface MonthlyOverviewProps {
   monthlyData: MonthlyData[]
+  expenses: Expense[]
 }
 
-export function MonthlyOverview({ monthlyData }: MonthlyOverviewProps) {
+export function MonthlyOverview({ monthlyData, expenses }: MonthlyOverviewProps) {
   if (monthlyData.length === 0) {
     return (
       <Card>
@@ -25,15 +32,82 @@ export function MonthlyOverview({ monthlyData }: MonthlyOverviewProps) {
       <h2 className="text-2xl font-semibold">Monthly Overview</h2>
       
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {monthlyData.map((month) => (
-          <Card key={month.month} className={month.netAmount < 0 ? "border-red-200" : ""}>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg">{month.displayName}</CardTitle>
-            </CardHeader>
+        {monthlyData.map((month, index) => {
+          const previousMonth = index > 0 ? monthlyData[index - 1] : null
+          const netTrend = previousMonth ? 
+            (month.netAmount > previousMonth.netAmount ? 'up' : 'down') : null
+          const trendPercentage = previousMonth && Math.abs(previousMonth.netAmount) > 0 ? 
+            Math.abs((month.netAmount - previousMonth.netAmount) / Math.abs(previousMonth.netAmount) * 100) : 0
+          
+          // Calculate expense changes
+          const currentDate = new Date()
+          const targetMonth = addMonths(currentDate, index)
+          const previousTargetMonth = index > 0 ? addMonths(currentDate, index - 1) : null
+          const expenseChanges = previousTargetMonth ? 
+            compareMonthlyExpenses(expenses, targetMonth, previousTargetMonth) : []
+
+          return (
+            <Card key={month.month} className={cn(
+              month.netAmount < 0 ? "border-red-200" : "",
+              netTrend === 'up' && trendPercentage > 0 ? "bg-green-50 border-green-200" : "",
+              netTrend === 'down' && trendPercentage > 0 ? "bg-red-50 border-red-200" : ""
+            )}>
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-lg">{month.displayName}</CardTitle>
+                  {netTrend && trendPercentage > 0 && (
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button variant="outline" size="sm" className={cn(
+                          "flex items-center gap-1 text-xs font-medium px-2 py-1 rounded cursor-pointer hover:opacity-80",
+                          netTrend === 'up' ? "text-green-600 bg-green-50" : "text-red-600 bg-red-50"
+                        )}>
+                          {netTrend === 'up' ? (
+                            <TrendingUp className="h-3 w-3" />
+                          ) : (
+                            <TrendingDown className="h-3 w-3" />
+                          )}
+                          {trendPercentage.toFixed(0)}%
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-80" side="top">
+                        <div className="space-y-2">
+                          <h4 className="font-medium text-sm">Expense Changes</h4>
+                          {expenseChanges.length === 0 ? (
+                            <p className="text-xs text-muted-foreground">No expense changes detected</p>
+                          ) : (
+                            <div className="space-y-1">
+                              {expenseChanges.map((change, changeIndex) => (
+                                <div key={changeIndex} className="text-xs">
+                                  {change.type === 'added' && (
+                                    <div className="text-green-600">
+                                      + {change.expense.name}: {formatCurrency(change.expense.price)}
+                                    </div>
+                                  )}
+                                  {change.type === 'removed' && (
+                                    <div className="text-red-600">
+                                      - {change.expense.name}: {formatCurrency(change.expense.price)}
+                                    </div>
+                                  )}
+                                  {change.type === 'changed' && (
+                                    <div className="text-blue-600">
+                                      ~ {change.expense.name}: {formatCurrency(change.previousPrice!)} → {formatCurrency(change.expense.price)}
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </PopoverContent>
+                    </Popover>
+                  )}
+                </div>
+              </CardHeader>
             <CardContent className="space-y-2">
               <div className="flex justify-between">
                 <span className="text-sm text-muted-foreground">Salary:</span>
-                <span className="font-medium text-green-600">
+                <span className="font-medium text-muted-foreground">
                   {formatCurrency(month.salary)}
                 </span>
               </div>
@@ -71,7 +145,8 @@ export function MonthlyOverview({ monthlyData }: MonthlyOverviewProps) {
               )}
             </CardContent>
           </Card>
-        ))}
+          )
+        })}
       </div>
     </div>
   )

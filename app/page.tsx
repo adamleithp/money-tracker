@@ -60,7 +60,7 @@ export default function Home() {
         onSalaryUpdate={handleSalaryUpdate} 
       />
 
-      <MonthlyOverview monthlyData={monthlyData} />
+      <MonthlyOverview monthlyData={monthlyData} expenses={expenses} />
     </div>
   )
 }

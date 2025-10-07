@@ -10,17 +10,18 @@ export interface MonthlyData {
   netAmount: number
 }
 
-export const calculateMonthlyExpenses = (expenses: Expense[], targetMonth: Date): number => {
-  let totalExpenses = 0
+export const getActiveExpensesForMonth = (expenses: Expense[], targetMonth: Date): Expense[] => {
+  const activeExpenses: Expense[] = []
+  const monthStart = startOfMonth(targetMonth)
+  const monthEnd = endOfMonth(targetMonth)
 
   expenses.forEach(expense => {
-    const monthStart = startOfMonth(targetMonth)
-    const monthEnd = endOfMonth(targetMonth)
+    let shouldInclude = false
 
     if (expense.recurringPeriod && expense.recurringDay) {
       // Handle recurring expenses
       if (expense.recurringPeriod === "monthly" || expense.recurringPeriod === "yearly") {
-        let shouldInclude = true
+        shouldInclude = true
 
         // Check if expense has started
         if (expense.startDate) {
@@ -38,22 +39,14 @@ export const calculateMonthlyExpenses = (expenses: Expense[], targetMonth: Date)
           }
         }
 
-        if (shouldInclude) {
-          if (expense.recurringPeriod === "monthly") {
-            totalExpenses += expense.price
-          } else if (expense.recurringPeriod === "yearly") {
-            // For yearly expenses, only include if it's the right month
-            if (expense.startDate) {
-              const startDate = new Date(expense.startDate)
-              if (startDate.getMonth() === targetMonth.getMonth()) {
-                totalExpenses += expense.price
-              }
-            } else {
-              // If no start date, assume January
-              if (targetMonth.getMonth() === 0) {
-                totalExpenses += expense.price
-              }
-            }
+        if (shouldInclude && expense.recurringPeriod === "yearly") {
+          // For yearly expenses, only include if it's the right month
+          if (expense.startDate) {
+            const startDate = new Date(expense.startDate)
+            shouldInclude = startDate.getMonth() === targetMonth.getMonth()
+          } else {
+            // If no start date, assume January
+            shouldInclude = targetMonth.getMonth() === 0
           }
         }
       }
@@ -64,28 +57,80 @@ export const calculateMonthlyExpenses = (expenses: Expense[], targetMonth: Date)
         const endDate = new Date(expense.endDate)
         
         // Check if target month overlaps with expense period
-        if (
+        shouldInclude = (
           isWithinInterval(monthStart, { start: startDate, end: endDate }) ||
           isWithinInterval(monthEnd, { start: startDate, end: endDate }) ||
           isWithinInterval(startDate, { start: monthStart, end: monthEnd }) ||
           isWithinInterval(endDate, { start: monthStart, end: monthEnd })
-        ) {
-          totalExpenses += expense.price
-        }
+        )
       } else if (expense.startDate) {
         // Single date expense
         const expenseDate = new Date(expense.startDate)
-        if (
+        shouldInclude = (
           expenseDate.getMonth() === targetMonth.getMonth() &&
           expenseDate.getFullYear() === targetMonth.getFullYear()
-        ) {
-          totalExpenses += expense.price
-        }
+        )
       }
+    }
+
+    if (shouldInclude) {
+      activeExpenses.push(expense)
     }
   })
 
-  return totalExpenses
+  return activeExpenses
+}
+
+export const calculateMonthlyExpenses = (expenses: Expense[], targetMonth: Date): number => {
+  const activeExpenses = getActiveExpensesForMonth(expenses, targetMonth)
+  return activeExpenses.reduce((total, expense) => total + expense.price, 0)
+}
+
+export interface ExpenseChange {
+  type: 'added' | 'removed' | 'changed'
+  expense: Expense
+  previousPrice?: number
+}
+
+export const compareMonthlyExpenses = (
+  allExpenses: Expense[], 
+  currentMonth: Date, 
+  previousMonth: Date
+): ExpenseChange[] => {
+  const currentExpenses = getActiveExpensesForMonth(allExpenses, currentMonth)
+  const previousExpenses = getActiveExpensesForMonth(allExpenses, previousMonth)
+  
+  const changes: ExpenseChange[] = []
+  
+  // Find added expenses
+  currentExpenses.forEach(current => {
+    const wasInPrevious = previousExpenses.find(prev => prev.id === current.id)
+    if (!wasInPrevious) {
+      changes.push({
+        type: 'added',
+        expense: current
+      })
+    } else if (wasInPrevious.price !== current.price) {
+      changes.push({
+        type: 'changed',
+        expense: current,
+        previousPrice: wasInPrevious.price
+      })
+    }
+  })
+  
+  // Find removed expenses
+  previousExpenses.forEach(previous => {
+    const stillExists = currentExpenses.find(current => current.id === previous.id)
+    if (!stillExists) {
+      changes.push({
+        type: 'removed',
+        expense: previous
+      })
+    }
+  })
+  
+  return changes
 }
 
 export const generateMonthlyData = (

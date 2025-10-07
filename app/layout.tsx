@@ -39,7 +39,9 @@ export default function RootLayout({
             </div>
             <DownloadButton />
           </header>
-          {children}
+          <div className="px-4">
+            {children}
+          </div>
           <DataImport />
         </DataProvider>
       </body>
